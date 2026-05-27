@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>流量管理系统</title>
+<style>
+:root {
+  --primary: #4f6ef7;
+  --primary-light: #eef1ff;
+  --sidebar-bg: #1e2746;
+  --sidebar-text: #b4c0e0;
+  --sidebar-active: #4f6ef7;
+  --bg: #f0f2f7;
+  --card-bg: #fff;
+  --text: #2d3748;
+  --text-secondary: #718096;
+  --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,.06);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,.1);
+  --radius: 8px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+/* Sidebar */
+.sidebar { width: 190px; background: var(--sidebar-bg); display: flex; flex-direction: column; flex-shrink: 0; position: fixed; top: 0; left: 0; bottom: 0; z-index: 100; }
+.sidebar-header { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.sidebar-header h1 { font-size: 15px; font-weight: 700; color: #fff; }
+.sidebar-header span { font-size: 11px; color: var(--sidebar-text); display: block; margin-top: 2px; }
+.sidebar-nav { padding: 8px; flex: 1; display: flex; flex-direction: column; }
+.nav-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px; cursor: pointer; color: var(--sidebar-text); font-size: 13px; transition: all .15s; margin-bottom: 1px; user-select: none; }
+.nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav-item.active { background: var(--sidebar-active); color: #fff; }
+.nav-divider { margin: 8px; border-top: 1px solid rgba(255,255,255,.08); }
+.nav-item.log-tab { margin-top: auto; }
+
+/* Main */
+.main { margin-left: 190px; flex: 1; padding: 24px 28px; }
+
+/* Header */
+.page-header { margin-bottom: 20px; }
+.page-header h2 { font-size: 19px; font-weight: 700; }
+.page-header p { color: var(--text-secondary); font-size: 12px; margin-top: 3px; }
+
+/* Sub Tabs */
+.sub-tabs { display: flex; gap: 0; margin-bottom: 20px; background: var(--card-bg); border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow); width: fit-content; }
+.sub-tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-secondary); transition: all .15s; user-select: none; }
+.sub-tab:hover { color: var(--text); }
+.sub-tab.active { background: var(--primary); color: #fff; }
+
+/* Toolbar */
+.toolbar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; }
+.btn { height: 34px; padding: 0 14px; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; transition: all .15s; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { opacity: .9; }
+.btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+.btn-outline:hover { background: var(--primary-light); }
+.btn-danger { background: #fff; color: #e53e3e; border: 1px solid #e53e3e; }
+.btn-danger:hover { background: #fff5f5; }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+/* Table */
+.table-wrap { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: #fafbfc; padding: 11px 14px; text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; border-bottom: 1px solid var(--border); }
+tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #fafbfc; }
+.actions-cell { display: flex; gap: 6px; }
+.empty-cell { text-align: center; padding: 60px 20px; color: #a0aec0; font-size: 14px; }
+
+/* Modal */
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.4); z-index: 999; display: none; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: #fff; border-radius: 10px; padding: 26px; width: 420px; box-shadow: var(--shadow-lg); }
+.modal h3 { margin-bottom: 18px; font-size: 16px; }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 4px; color: var(--text-secondary); }
+.form-group input, .form-group select { width: 100%; height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; font-size: 13px; outline: none; }
+.form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; }
+
+/* Confirm */
+.confirm-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.4); z-index: 1001; display: none; align-items: center; justify-content: center; }
+.confirm-overlay.show { display: flex; }
+.confirm-box { background: #fff; border-radius: 10px; padding: 26px; width: 350px; text-align: center; box-shadow: var(--shadow-lg); }
+.confirm-box h4 { margin-bottom: 6px; font-size: 15px; }
+.confirm-box p { font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; }
+.confirm-actions { display: flex; gap: 10px; justify-content: center; }
+
+/* Toast */
+.toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast { padding: 11px 18px; border-radius: 6px; font-size: 13px; color: #fff; animation: slideIn .25s ease; box-shadow: var(--shadow-lg); }
+.toast.success { background: #48bb78; }
+.toast.error { background: #fc8181; }
+.toast.info { background: #4f6ef7; }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Log colors */
+.log-action-add { color: #48bb78; font-weight: 600; }
+.log-action-edit { color: #ed8936; font-weight: 600; }
+.log-action-delete { color: #e53e3e; font-weight: 600; }
+.log-biz { color: var(--primary); font-weight: 600; }
+
+/* Dashboard */
+.dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+.dash-card { background: var(--card-bg); border-radius: var(--radius); padding: 20px 24px; box-shadow: var(--shadow); }
+.dash-card h3 { font-size: 15px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.dash-pages { display: flex; flex-direction: column; gap: 14px; }
+.dash-page-row { display: flex; align-items: center; gap: 12px; }
+.dash-page-label { width: 32px; font-size: 13px; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; }
+.dash-bar-wrap { flex: 1; height: 22px; background: #eef0f5; border-radius: 4px; overflow: hidden; display: flex; position: relative; }
+.dash-bar-seg { height: 100%; transition: all .2s; cursor: pointer; position: relative; }
+.dash-bar-seg:hover { filter: brightness(.9); }
+.dash-bar-seg.over { background: #fc8181 !important; }
+.dash-bar-rest { height: 100%; background: #e2e8f0; flex: 1; }
+.dash-bar-overflow { height: 100%; background: repeating-linear-gradient(45deg, #fc8181, #fc8181 4px, #feb2b2 4px, #feb2b2 8px); }
+.dash-pct { width: 48px; text-align: right; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.dash-pct.over { color: #e53e3e; }
+.dash-pct.full { color: #48bb78; }
+.dash-pct.partial { color: var(--text-secondary); }
+.dash-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.dash-legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-secondary); }
+.dash-legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+@media (max-width: 1024px) { .dash-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h1>流量管理</h1>
+    <span>问卷流量配置</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-item active" data-tab="dashboard">仪表盘</div>
+    <div class="nav-divider"></div>
+    <div class="nav-item" data-tab="domestic-hotel">国内酒店</div>
+    <div class="nav-item" data-tab="intl-hotel">国际酒店</div>
+    <div class="nav-item" data-tab="domestic-flight">国内机票</div>
+    <div class="nav-item" data-tab="intl-flight">国际机票</div>
+    <div class="nav-divider"></div>
+    <div class="nav-item" data-tab="change-log">修改日志</div>
+  </nav>
+</aside>
+
+<!-- Main -->
+<main class="main" id="main-content"></main>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">新增记录</h3>
+    <div class="form-group">
+      <label>问卷类型</label>
+      <select id="form-type"><option value="urs">urs</option><option value="ups">ups</option></select>
+    </div>
+    <div class="form-group">
+      <label>问卷二级分类</label>
+      <input type="text" id="form-category" placeholder="请输入二级分类">
+    </div>
+    <div class="form-group">
+      <label>行为流量桶</label>
+      <input type="text" id="form-bucket" placeholder="请输入行为流量桶">
+    </div>
+    <div class="form-group">
+      <label>流量占比</label>
+      <input type="text" id="form-percent" placeholder="如 30%">
+    </div>
+    <div class="form-group">
+      <label>备注</label>
+      <input type="text" id="form-note" placeholder="备注信息（可选）">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm -->
+<div class="confirm-overlay" id="confirm-dialog">
+  <div class="confirm-box">
+    <h4>确认删除</h4>
+    <p id="confirm-msg">确定要删除这条记录吗？</p>
+    <div class="confirm-actions">
+      <button class="btn btn-outline" onclick="closeConfirm()">取消</button>
+      <button class="btn btn-danger" id="confirm-btn" onclick="confirmDelete()">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+// ============ Constants ============
+const STORAGE_DATA = 'traffic_biz_v2';
+const STORAGE_LOG = 'traffic_log_v2';
+const USE_API = window.location.protocol !== 'file:';
+
+const TAB_LABELS = {
+  'dashboard': '仪表盘',
+  'domestic-hotel': '国内酒店', 'intl-hotel': '国际酒店',
+  'domestic-flight': '国内机票', 'intl-flight': '国际机票',
+  'change-log': '修改日志',
+};
+
+const SUB_TABS = ['l页', 'd页', 'b页', 'o页'];
+const BIZ_KEYS = ['domestic-hotel', 'intl-hotel', 'domestic-flight', 'intl-flight'];
+
+function emptyBizData() {
+  const obj = {};
+  BIZ_KEYS.forEach(k => { obj[k] = { 'l页': [], 'd页': [], 'b页': [], 'o页': [] }; });
+  return obj;
+}
+
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ============ Data (API mode) ============
+async function apiGet(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('API error: ' + r.status);
+  return r.json();
+}
+
+async function apiPost(url, body) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error('API error: ' + r.status);
+  return r.json();
+}
+
+async function apiPut(url, body) {
+  const r = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error('API error: ' + r.status);
+  return r.json();
+}
+
+async function apiDelete(url) {
+  const r = await fetch(url, { method: 'DELETE' });
+  if (!r.ok) throw new Error('API error: ' + r.status);
+  return r.json();
+}
+
+async function loadData() {
+  if (USE_API) {
+    try { return await apiGet('/api/data'); } catch (e) { return emptyBizData(); }
+  }
+  const raw = localStorage.getItem(STORAGE_DATA);
+  if (raw) { try { return JSON.parse(raw); } catch(e) {} }
+  return emptyBizData();
+}
+
+async function saveBizData(d) {
+  if (USE_API) return; // Individual CRUD handles saving
+  localStorage.setItem(STORAGE_DATA, JSON.stringify(d));
+}
+
+async function loadLog() {
+  if (USE_API) {
+    try { return await apiGet('/api/log'); } catch (e) { return []; }
+  }
+  const raw = localStorage.getItem(STORAGE_LOG);
+  if (raw) { try { return JSON.parse(raw); } catch(e) {} }
+  return [];
+}
+
+async function saveLogLS(logs) { localStorage.setItem(STORAGE_LOG, JSON.stringify(logs)); }
+
+// ============ Init (async) ============
+let bizData = emptyBizData();
+let changeLog = [];
+let currentBiz = 'dashboard';
+let currentSub = 'l页';
+let logFilter = 'all';
+let editingId = null;
+let pendingDelete = null;
+
+async function init() {
+  bizData = await loadData();
+  changeLog = await loadLog();
+  renderPage();
+}
+
+let bizData = loadData();
+let changeLog = loadLog();
+let currentBiz = 'dashboard';
+let currentSub = 'l页';
+let logFilter = 'all';
+let editingId = null;
+let pendingDelete = null;
+
+// ============ Navigation ============
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    currentBiz = item.dataset.tab;
+    if (currentBiz !== 'change-log' && currentBiz !== 'dashboard') currentSub = 'l页';
+    renderPage();
+  });
+});
+
+// ============ Toast ============
+function toast(msg, type) {
+  type = type || 'success';
+  const c = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ============ Log ============
+async function addLog(action, bizName, subName, detail) {
+  const entry = {
+    id: genId(),
+    time: new Date().toLocaleString('zh-CN', { hour12: false }),
+    action, bizName, subName, detail,
+  };
+  if (USE_API) {
+    try { await apiPost('/api/log', entry); } catch (e) { /* silent */ }
+    try { changeLog = await apiGet('/api/log'); } catch (e) {}
+  } else {
+    changeLog.unshift(entry);
+    saveLogLS(changeLog);
+  }
+}
+
+// ============ Modal ============
+function openModal(record) {
+  editingId = record ? record.id : null;
+  document.getElementById('modal-title').textContent = record ? '编辑记录' : '新增记录';
+  document.getElementById('form-type').value = record ? record.type : 'urs';
+  document.getElementById('form-category').value = record ? (record.category || '') : '';
+  document.getElementById('form-bucket').value = record ? record.bucket : '';
+  document.getElementById('form-percent').value = record ? record.percent : '';
+  document.getElementById('form-note').value = record ? (record.note || '') : '';
+  document.getElementById('modal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  editingId = null;
+}
+
+async function saveRecord() {
+  const type = document.getElementById('form-type').value;
+  const category = document.getElementById('form-category').value.trim();
+  const bucket = document.getElementById('form-bucket').value.trim();
+  const percent = document.getElementById('form-percent').value.trim();
+  const note = document.getElementById('form-note').value.trim();
+  if (!bucket) { toast('请填写行为流量桶', 'error'); return; }
+  if (!percent) { toast('请填写流量占比', 'error'); return; }
+
+  const bizName = TAB_LABELS[currentBiz];
+  const list = bizData[currentBiz][currentSub];
+
+  if (editingId) {
+    const idx = list.findIndex(r => r.id === editingId);
+    if (idx >= 0) {
+      const old = list[idx];
+      const updated = { id: editingId, type, category, bucket, percent, note };
+      if (USE_API) {
+        try {
+          await apiPut(`/api/data/${currentBiz}/${currentSub}/${editingId}`, updated);
+          list[idx] = updated;
+        } catch (e) { toast('保存失败，请重试', 'error'); return; }
+      } else {
+        list[idx] = updated;
+        saveBizData(bizData);
+      }
+      await addLog('编辑', bizName, currentSub, `类型: ${old.type}→${type}, 二级分类: ${old.category||'-'}→${category||'-'}, 流量桶: ${old.bucket}→${bucket}, 占比: ${old.percent}→${percent}, 备注: ${old.note||'-'}→${note||'-'}`);
+      toast('记录已更新');
+    }
+  } else {
+    const id = genId();
+    const record = { id, type, category, bucket, percent, note };
+    if (USE_API) {
+      try {
+        await apiPost(`/api/data/${currentBiz}/${currentSub}`, record);
+        list.push(record);
+      } catch (e) { toast('保存失败，请重试', 'error'); return; }
+    } else {
+      list.push(record);
+      saveBizData(bizData);
+    }
+    await addLog('新增', bizName, currentSub, `类型: ${type}, 二级分类: ${category||'-'}, 流量桶: ${bucket}, 占比: ${percent}, 备注: ${note||'-'}`);
+    toast('记录已添加');
+  }
+  closeModal();
+  renderPage();
+}
+
+// ============ Delete ============
+function deleteRecord(id) {
+  const list = bizData[currentBiz][currentSub];
+  const record = list.find(r => r.id === id);
+  if (!record) return;
+  pendingDelete = id;
+  document.getElementById('confirm-msg').textContent =
+    `确定删除「${record.type} / ${record.category||'-'} / ${record.bucket} / ${record.percent}」吗？`;
+  document.getElementById('confirm-dialog').classList.add('show');
+}
+
+async function confirmDelete() {
+  if (!pendingDelete) return;
+  const list = bizData[currentBiz][currentSub];
+  const record = list.find(r => r.id === pendingDelete);
+  if (record) {
+    await addLog('删除', TAB_LABELS[currentBiz], currentSub, `类型: ${record.type}, 二级分类: ${record.category||'-'}, 流量桶: ${record.bucket}, 占比: ${record.percent}, 备注: ${record.note||'-'}`);
+    if (USE_API) {
+      try {
+        await apiDelete(`/api/data/${currentBiz}/${currentSub}/${pendingDelete}`);
+        bizData[currentBiz][currentSub] = list.filter(r => r.id !== pendingDelete);
+      } catch (e) { toast('删除失败，请重试', 'error'); pendingDelete = null; closeConfirm(); return; }
+    } else {
+      bizData[currentBiz][currentSub] = list.filter(r => r.id !== pendingDelete);
+      saveBizData(bizData);
+    }
+    toast('记录已删除');
+  }
+  pendingDelete = null;
+  closeConfirm();
+  renderPage();
+}
+
+function closeConfirm() {
+  document.getElementById('confirm-dialog').classList.remove('show');
+  pendingDelete = null;
+}
+
+// ============ Dashboard ============
+const PALETTE = ['#4f6ef7','#48bb78','#ed8936','#9f7aea','#38b2ac','#ed64a6','#667eea','#f6ad55','#68d391','#63b3ed','#fc8181','#b794f4'];
+
+function parsePct(val) {
+  const n = parseFloat(String(val).replace('%','').trim());
+  return isNaN(n) ? 0 : n;
+}
+
+function getBucketColor(idx) {
+  return PALETTE[idx % PALETTE.length];
+}
+
+function renderDashboard(main) {
+  let html = `
+    <div class="page-header">
+      <h2>仪表盘</h2>
+      <p>各业务线流量使用概览（每页面流量上限 100%）</p>
+    </div>
+    <div class="dash-grid">`;
+
+  BIZ_KEYS.forEach(bizKey => {
+    const bizName = TAB_LABELS[bizKey];
+    html += `<div class="dash-card"><h3>${bizName}</h3><div class="dash-pages">`;
+
+    // Collect all bucket names for legend
+    const allBuckets = new Map();
+    SUB_TABS.forEach(sub => {
+      const records = bizData[bizKey][sub] || [];
+      records.forEach(r => {
+        const key = r.type + '|' + (r.category||'') + '|' + r.bucket;
+        if (!allBuckets.has(key)) allBuckets.set(key, { type: r.type, category: r.category||'', bucket: r.bucket });
+      });
+    });
+    const bucketList = [...allBuckets.values()];
+    const colorMap = {};
+    bucketList.forEach((b, i) => { colorMap[b.type + '|' + (b.category||'') + '|' + b.bucket] = getBucketColor(i); });
+
+    SUB_TABS.forEach(sub => {
+      const records = bizData[bizKey][sub] || [];
+      const total = records.reduce((s, r) => s + parsePct(r.percent), 0);
+      const used = Math.min(total, 100);
+      const over = total > 100;
+      const full = total >= 99.5 && total <= 100.5;
+
+      let pctClass = 'partial';
+      if (over) pctClass = 'over';
+      else if (full) pctClass = 'full';
+
+      html += `<div class="dash-page-row">`;
+      html += `<span class="dash-page-label">${sub}</span>`;
+      html += `<div class="dash-bar-wrap">`;
+
+      if (records.length === 0) {
+        html += `<div class="dash-bar-rest" style="flex:1" title="未分配流量"></div>`;
+      } else if (over) {
+        // Show segments proportionally scaled to 100% visual, with overflow indicator
+        records.forEach(r => {
+          const p = parsePct(r.percent);
+          const w = total > 0 ? (p / total * 100) : 0;
+          const c = colorMap[r.type + '|' + (r.category||'') + '|' + r.bucket];
+          html += `<div class="dash-bar-seg" style="width:${w}%;background:${c}" title="${r.type} / ${r.category||'-'} / ${r.bucket}: ${r.percent}"></div>`;
+        });
+        // Overflow indicator
+        html += `<div class="dash-bar-overflow" style="flex:1" title="超出 100%：${total.toFixed(1)}%"></div>`;
+      } else {
+        // Normal: show segments + remaining space
+        records.forEach(r => {
+          const p = parsePct(r.percent);
+          const c = colorMap[r.type + '|' + (r.category||'') + '|' + r.bucket];
+          html += `<div class="dash-bar-seg" style="width:${p}%;background:${c}" title="${r.type} / ${r.category||'-'} / ${r.bucket}: ${r.percent}"></div>`;
+        });
+        if (used < 100) {
+          html += `<div class="dash-bar-rest" style="flex:${100-used}" title="剩余未分配：${(100-used).toFixed(1)}%"></div>`;
+        }
+      }
+
+      html += `</div>`;
+      html += `<span class="dash-pct ${pctClass}">${total.toFixed(1)}%</span>`;
+      html += `</div>`;
+    });
+
+    // Legend
+    if (bucketList.length > 0) {
+      html += `<div class="dash-legend">`;
+      bucketList.forEach((b, i) => {
+        html += `<div class="dash-legend-item"><span class="dash-legend-dot" style="background:${getBucketColor(i)}"></span>${b.type}${b.category ? ' / '+b.category : ''} / ${b.bucket}</div>`;
+      });
+      html += `</div>`;
+    }
+
+    html += `</div></div>`;
+  });
+
+  html += `</div>`;
+
+  main.innerHTML = html;
+}
+
+// ============ Render ============
+function renderPage() {
+  const main = document.getElementById('main-content');
+
+  if (currentBiz === 'dashboard') {
+    renderDashboard(main);
+    return;
+  }
+
+  if (currentBiz === 'change-log') {
+    renderChangeLog(main);
+    return;
+  }
+
+  const bizName = TAB_LABELS[currentBiz];
+  const records = bizData[currentBiz][currentSub] || [];
+
+  main.innerHTML = `
+    <div class="page-header">
+      <h2>${bizName} - ${currentSub}</h2>
+      <p>管理 ${bizName} ${currentSub} 的流量配置</p>
+    </div>
+
+    <div class="sub-tabs">
+      ${SUB_TABS.map(st => `
+        <div class="sub-tab${st === currentSub ? ' active' : ''}" data-sub="${st}">${st}</div>
+      `).join('')}
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" onclick="openModal()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        新增记录
+      </button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:20%">行为流量桶</th>
+            <th style="width:8%">流量占比</th>
+            <th style="width:10%">问卷类型</th>
+            <th style="width:12%">问卷二级分类</th>
+            <th style="width:20%">备注</th>
+            <th style="width:15%">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${records.length === 0
+            ? '<tr><td colspan="6" class="empty-cell">暂无数据，点击「新增记录」添加</td></tr>'
+            : records.map(r => `
+              <tr>
+                <td>${r.bucket}</td>
+                <td>${r.percent}</td>
+                <td><strong>${r.type}</strong></td>
+                <td>${r.category || '-'}</td>
+                <td>${r.note || '-'}</td>
+                <td class="actions-cell">
+                  <button class="btn btn-outline btn-sm" data-edit="${r.id}">编辑</button>
+                  <button class="btn btn-danger btn-sm" data-del="${r.id}">删除</button>
+                </td>
+              </tr>
+            `).join('')
+          }
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  // Bind sub-tab clicks
+  main.querySelectorAll('.sub-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      currentSub = tab.dataset.sub;
+      renderPage();
+    });
+  });
+
+  // Bind edit/delete
+  main.querySelectorAll('[data-edit]').forEach(btn => {
+    btn.onclick = () => {
+      const r = records.find(r => r.id === btn.dataset.edit);
+      if (r) openModal(r);
+    };
+  });
+  main.querySelectorAll('[data-del]').forEach(btn => {
+    btn.onclick = () => deleteRecord(btn.dataset.del);
+  });
+}
+
+function renderChangeLog(main) {
+  const filtered = logFilter === 'all'
+    ? changeLog
+    : changeLog.filter(l => l.bizName === TAB_LABELS[logFilter]);
+
+  main.innerHTML = `
+    <div class="page-header">
+      <h2>修改日志</h2>
+      <p>所有业务线的操作记录</p>
+    </div>
+    <div class="sub-tabs" id="log-filter-bar">
+      <div class="sub-tab${logFilter === 'all' ? ' active' : ''}" data-log="all">全部</div>
+      ${BIZ_KEYS.map(bk => `
+        <div class="sub-tab${logFilter === bk ? ' active' : ''}" data-log="${bk}">${TAB_LABELS[bk]}</div>
+      `).join('')}
+    </div>
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:15%">时间</th>
+            <th style="width:10%">业务线</th>
+            <th style="width:8%">页面</th>
+            <th style="width:7%">操作</th>
+            <th>详情</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.length === 0
+            ? '<tr><td colspan="5" class="empty-cell">暂无修改记录</td></tr>'
+            : filtered.map(log => {
+                let ac = '';
+                if (log.action === '新增') ac = 'log-action-add';
+                else if (log.action === '编辑') ac = 'log-action-edit';
+                else if (log.action === '删除') ac = 'log-action-delete';
+                return `
+                <tr>
+                  <td>${log.time}</td>
+                  <td class="log-biz">${log.bizName}</td>
+                  <td>${log.subName}</td>
+                  <td class="${ac}">${log.action}</td>
+                  <td>${log.detail}</td>
+                </tr>`;
+              }).join('')
+          }
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;text-align:right;">
+      <button class="btn btn-outline btn-sm" onclick="clearLog()">清空日志</button>
+    </div>
+  `;
+
+  // Bind log filter clicks
+  main.querySelectorAll('[data-log]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      logFilter = tab.dataset.log;
+      renderPage();
+    });
+  });
+}
+
+async function clearLog() {
+  if (!confirm('确定清空所有修改日志吗？')) return;
+  if (USE_API) {
+    try { await apiDelete('/api/log'); } catch (e) { toast('清空失败', 'error'); return; }
+    changeLog = [];
+  } else {
+    changeLog = [];
+    saveLogLS(changeLog);
+  }
+  renderPage();
+  toast('日志已清空', 'info');
+}
+
+// ============ Overlay click ============
+document.getElementById('modal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+document.getElementById('confirm-dialog').addEventListener('click', function(e) { if (e.target === this) closeConfirm(); });
+
+// ============ Init ============
+init();
+</script>
+</body>
+</html>
